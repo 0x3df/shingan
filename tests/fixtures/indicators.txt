@@ -1,0 +1,19 @@
+C:\Users\analyst\source\repos\sample\sample.pdb
+GCC: (Rev6, Built by MSYS2 project) 16.2.0
+https://stage.dev.local/panel
+10.66.1.5
+cmd.exe /c whoami
+GetProcAddress
+Global\sample-mtx
+QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVoxMjM0NTY3ODkw
+deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
+{e2011457-1546-43c5-a5fe-008deee3d3f0}
+analyst@example.com
+whoami /all
+SOFTWARE\Microsoft\Windows\CurrentVersion\Run
+sekurlsa::logonpasswords
+Nov  5 2026 14:03:22
+vmware detected
+msmpeng.exe
+%APPDATA%\drop
+assert main.c:42 failed

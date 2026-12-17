@@ -1,0 +1,208 @@
+name: release
+
+# A tag vX.Y.Z builds the binaries for four targets, writes SHA256SUMS,
+# attests the build (public repository only) and opens a draft release. A
+# person reads the draft and publishes it. Run by hand, it builds, tests and
+# packages without a release, as a dry run.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: "Build ${{ matrix.target }}"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-15
+          - target: x86_64-apple-darwin
+            os: macos-15
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-24.04
+          - target: x86_64-pc-windows-msvc
+            os: windows-2025
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      # The oldest macOS the binaries run on.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned toolchain
+        run: |
+          rustup show
+          rustup target add "$TARGET"
+
+      - name: Version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')
+          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "v$version" ]; then
+            echo "Tag $REF_NAME does not match Cargo.toml version $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install the musl toolchain
+        if: contains(matrix.target, 'musl')
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends musl-tools
+
+      - name: Link the C runtime statically
+        # The Windows binary must run on a host without the Visual C++ redistributable.
+        if: contains(matrix.target, 'windows')
+        run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: cargo test --locked --target "$TARGET"
+
+      - name: Build
+        run: cargo build --release --locked --target "$TARGET"
+
+      - name: Static binary
+        if: contains(matrix.target, 'musl')
+        run: |
+          file "target/$TARGET/release/shingan"
+          file "target/$TARGET/release/shingan" | grep -Eq 'static(ally|-pie) linked'
+
+      - name: No C runtime DLL
+        if: contains(matrix.target, 'windows')
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          $deps = & $dumpbin.FullName /nologo /dependents "./target/$env:TARGET/release/shingan.exe" | Out-String
+          Write-Output $deps
+          if ($deps -match '(?i)vcruntime|msvcp|api-ms-win-crt') { throw "shingan.exe imports a C runtime DLL" }
+
+      - name: Smoke test
+        run: |
+          bin="target/$TARGET/release/shingan"
+          "$bin" --version
+          "$bin" scan --no-yara tests/fixtures/benign.txt
+          status=0
+          "$bin" scan --no-yara --quiet tests/fixtures/indicators.txt || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "expected exit status 1 on the indicator fixture, got $status" >&2
+            exit 1
+          fi
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          name="shingan-$VERSION-$TARGET"
+          mkdir -p "stage/$name" dist
+          cp README.md LICENSE CHANGELOG.md THIRD-PARTY-NOTICES.md "stage/$name/"
+          if [[ "$TARGET" == *windows* ]]; then
+            cp "target/$TARGET/release/shingan.exe" "stage/$name/"
+            (cd stage && 7z a -tzip "../dist/$name.zip" "$name" > /dev/null)
+          else
+            cp "target/$TARGET/release/shingan" "stage/$name/"
+            tar -C stage -czf "dist/$name.tar.gz" "$name"
+          fi
+          ls -l dist
+
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: "Sum, attest, draft"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Collect the packages
+        env:
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh run download "$RUN_ID" --repo "$REPO" --pattern 'build-*' --dir incoming
+          mkdir dist
+          find incoming -type f \( -name '*.tar.gz' -o -name '*.zip' \) -exec mv {} dist/ \;
+          count=$(find dist -type f | wc -l)
+          if [ "$count" -ne 4 ]; then
+            echo "expected 4 packages, found $count" >&2
+            exit 1
+          fi
+          (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Release notes
+        id: notes
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # The CHANGELOG section for this version, without its heading.
+          awk -v heading="## $version" '
+            $0 == heading || index($0, heading " ") == 1 { on = 1; next }
+            /^## / { on = 0 }
+            on
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md has no section for $version" >&2
+            exit 1
+          fi
+          printf '\nThe binaries are not code-signed. Check a download against SHA256SUMS before running it; README.md, Install, says how.\n' >> notes.md
+          cat notes.md
+
+      - name: Keep the packaged files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shingan-${{ steps.notes.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attest the build
+        # Build attestations need a public repository on GitHub's free plans.
+        if: github.ref_type == 'tag' && !github.event.repository.private
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+
+      - name: Draft the release
+        if: github.ref_type == 'tag'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.notes.outputs.version }}
+        run: |
+          gh release create "$REF_NAME" dist/* \
+            --repo "$REPO" --draft --verify-tag \
+            --title "shingan $VERSION" --notes-file notes.md

@@ -1,0 +1,30 @@
+# Matches that are ordinary in clean files.
+#
+# An OK line drops a match whose text it matches. With a fourth field it
+# does so only for the rules of that category. These lines never stop a
+# decoder: what a base64 blob holds is still decoded and matched.
+
+# --- b64: text that only looks like base64 ---
+# The whole match is a path: words between slashes.
+OK@@path-like@@^[a-z0-9]{0,48}(/+([a-z]+[0-9]{0,3}|[0-9]{1,4})?){2,}$@@b64
+# The whole match is one long name.
+OK@@letters-only@@^[a-z]+$@@b64
+# The whole match is a digest in hex: SHA-224, SHA-256, SHA-384 or SHA-512.
+# Hex of any other length is reported: it may be an encoded payload.
+OK@@hex-digest@@^([0-9a-f]{56}|[0-9a-f]{64}|[0-9a-f]{96}|[0-9a-f]{128})$@@b64
+# The whole match is an alphabet table, as every base64 and hex routine
+# carries: whole alphabets in order and nothing else. A table in front of
+# other text is not one, and the match is reported.
+OK@@alphabet-table@@^(?-i:abcdefghijklmnopqrstuvwxyz|ABCDEFGHIJKLMNOPQRSTUVWXYZ|0123456789(abcdef|ABCDEF)?|1234567890|bcdfghjklmnpqrstvwxyz|BCDFGHJKLMNPQRSTVWXYZ|[+/]){2,12}={0,2}$@@b64
+
+# --- ip: numbers that are not a host ---
+# x.0.0.0 names a whole network, never one machine; in a file it is a
+# version number (1.0.0.0, 10.0.0.0). 0.0.0.0 is reported: a program that
+# listens on it accepts connections from anywhere.
+OK@@network-number@@^[1-9][0-9]{0,2}\.0\.0\.0$@@ip
+
+# --- url: hosts the file's author does not control ---
+# Certificate authorities: in the signature of every signed program.
+OK@@certificate-host@@^https?://(ocsp[0-9]?|crl[0-9]?|crt|cacerts|certs|certificates|timestamp|ts-(ocsp|crl|aia)\.ws|secure|logo|www)\.(apple|microsoft|digicert|sectigo|comodoca|usertrust|globalsign|symantec|verisign|thawte|entrust|godaddy)\.(com|net)$@@url
+# XML namespaces: in every Office document, PDF and manifest.
+OK@@xml-namespace@@^https?://(schemas\.openxmlformats\.org|schemas\.microsoft\.com|www\.w3\.org|ns\.adobe\.com)$@@url

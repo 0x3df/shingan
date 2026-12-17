@@ -1,0 +1,10 @@
+# Suspicious strings and runtime behaviors.
+MED@@lolbin@@cmd\.exe /c@@cmd.exe /c invocation string
+MED@@lolbin@@powershell[^\n]{0,12}(-enc|-encodedcommand)@@PowerShell EncodedCommand string
+MED@@lolbin@@(schtasks|sc create|reg add|wmic |mshta|rundll32|regsvr32)@@Windows utility invocation string (LOLBin)
+LOW@@keylog@@getasynckeystate@@Keystroke-capture API referenced in strings
+LOW@@debug@@TODO: |FIXME: |printf\(@@Debug or developer leftover string
+MED@@dynres@@(loadlibrary[aw]|getprocaddress)@@Dynamic library resolution API present as a string
+LOW@@dynres@@(virtualalloc|virtualallocex|createremotethread|writeprocessmemory|setthreadcontext)@@Sensitive API name in strings — possible runtime resolution
+MED@@cradle@@(invoke-expression|iex |downloadstring|downloadfile|net\.webclient)@@PowerShell download/execution cradle indicator
+MED@@b64@@[A-Za-z0-9][A-Za-z0-9+/]{47,}={0,2}@@Long base64-like blob — review the decoded content

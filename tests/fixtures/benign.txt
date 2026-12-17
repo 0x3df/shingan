@@ -1,0 +1,8 @@
+hello world
+the quick brown fox jumps over the lazy dog
+stable build 2026
+completed step 3 of 12
+server responded ok
+average latency 42 ms
+cache warmed in 3.2 seconds
+worker pool sized 8

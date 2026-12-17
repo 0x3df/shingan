@@ -1,0 +1,116 @@
+[package]
+name = "shingan-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+shingan = { path = ".." }
+flate2 = "1.1.11"
+libfuzzer-sys = "0.4.10"
+
+# Run the targets with `-O`, so that these settings decide what is checked.
+# Everything is built with arithmetic checks and debug assertions but one
+# package: the library that reads PE, ELF and Mach-O headers, which adds and
+# subtracts values from the file unchecked. The released shingan is built
+# without arithmetic checks, so there those wrap, and the targets are after
+# what shingan then does. Checked here, the first such sum would stop a
+# target for good.
+[profile.release]
+overflow-checks = true
+debug-assertions = true
+
+[profile.release.package.goblin]
+overflow-checks = false
+debug-assertions = false
+
+# A package of its own, outside the crate above: a stable build, and CI,
+# never compile this directory.
+[workspace]
+
+[[bin]]
+name = "zip"
+path = "fuzz_targets/zip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gzip"
+path = "fuzz_targets/gzip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ole"
+path = "fuzz_targets/ole.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vba"
+path = "fuzz_targets/vba.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "lnk"
+path = "fuzz_targets/lnk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pdf"
+path = "fuzz_targets/pdf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rtf"
+path = "fuzz_targets/rtf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "elf"
+path = "fuzz_targets/elf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "macho"
+path = "fuzz_targets/macho.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pe"
+path = "fuzz_targets/pe.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dotnet"
+path = "fuzz_targets/dotnet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode"
+path = "fuzz_targets/decode.rs"
+test = false
+doc = false
+bench = false

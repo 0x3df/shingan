@@ -1,0 +1,5 @@
+# Network indicators.
+LOW@@staging-domain@@(dev|test|stage|staging)[.-](local|internal|lan|dev)@@Internal or staging-style domain
+MED@@url@@https?://[a-z0-9.-]{4,}@@Embedded URL — review each
+MED@@ip@@\b([0-9]{1,3}\.){3}[0-9]{1,3}\b@@Embedded IP address
+LOW@@email@@[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}@@Email address

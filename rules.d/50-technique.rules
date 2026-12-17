@@ -1,0 +1,41 @@
+# Technique and capability strings.
+# HIGH = strong indicator, MED = capability present, LOW/INFO = context.
+
+# --- build metadata ---
+MED@@builddate@@(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) [ 0-9][0-9] 20[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}@@Compile timestamp embedded in the file
+LOW@@source-ref@@[a-z0-9_]+\.c:[0-9]{1,4}@@Source file:line reference
+LOW@@build-artifact@@\.ilk\b|\.exp\b|\.map\b@@Compiler intermediate file name
+
+# --- persistence ---
+MED@@persistence-registry@@currentversion[\\/][a-z]*run@@Registry Run-key persistence string
+MED@@persistence-wmi@@__eventfilter|activexeventconsumer|standardeventconsumer@@WMI event persistence
+MED@@persistence-service@@createservice[aw]?\b|openscmanager@@Service installation API string
+
+# --- reconnaissance ---
+MED@@recon-cmd@@\b(whoami|tasklist|netstat|ipconfig|quser|nltest|systeminfo|arp -a|route print)\b@@Reconnaissance command string
+
+# --- known tooling ---
+HIGH@@tool-strings@@mimikatz|sekurlsa|lsadump|invoke-mimikatz|hashdump@@Credential-access tool command string
+LOW@@tool-names@@procdump|mimilib|rubeus|kekeo@@Known security-tool name
+
+# --- analysis-aware behavior ---
+LOW@@antidebug@@isdebuggerpresent|checkremotedebugger|ntqueryinformationprocess|ntsetinformationthread@@Anti-debugging API name
+LOW@@antivm@@vmware|virtualbox|vboxservice|sandboxie|qemu@@Virtualization or sandbox product string
+MED@@security-product@@crowdstrike|csagent\.sys|msmpeng|sentinelone|carbonblack|sysmon@@Security-product component name — review for tampering behavior
+
+# --- packing ---
+MED@@packer@@upx[0-9!]|\.mpress[0-9]|aspack|petite |themida|vmprotect@@Packer signature
+
+# --- paths and configuration ---
+INFO@@env-path@@%appdata%|%temp%|%userprofile%|%allusersprofile%|%programdata%@@Environment-variable path string
+LOW@@registry@@hkey_local_machine|hkey_current_user@@Registry root string
+LOW@@command-path@@/(gate|panel|load|cmd)\.php@@Remote-control panel URI path
+INFO@@useragent@@user-agent:? ?[a-z]|mozilla/[0-9]@@Hardcoded User-Agent string
+INFO@@ipv6@@\b[0-9a-f]{1,4}(:[0-9a-f]{1,4}){7}\b@@IPv6 address
+LOW@@mac-addr@@\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b@@Hardcoded MAC address
+
+# --- .NET hosts and loaders ---
+MED@@clr-native-call@@getdelegateforfunctionpointer@@.NET code turns a memory address into a function it can call — how a managed loader starts native code
+MED@@clr-env@@appdomain_manager_(asm|type)|(complus|dotnet)_etwenabled|cor_profiler_path@@Environment setting that changes what the .NET runtime loads or reports
+MED@@lolbin-copy@@copy[^\n]{0,80}\\microsoft\.net\\framework(64)?\\v[0-9.]+\\[a-z0-9_.-]+\.exe@@A .NET Framework program is copied out of its folder — a signed host that can run under another name
+MED@@compile-on-host@@\bcsc(\.exe)?["' ][^\n]{0,200}/(t|target):(library|exe|winexe|module)@@C# source is compiled on the host — code that arrives as text, with no finished program to scan on the way in

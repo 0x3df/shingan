@@ -1,0 +1,12 @@
+# Build and toolchain artifacts useful for attribution and sample clustering.
+# Format: SEVERITY@@category@@pattern[@@description]
+#
+# These say who built a file and where, not what the file does, so none of
+# them is above LOW: a clean program carries a build path as often as a
+# hostile one. They are the lines to pivot on once a file is flagged for
+# something else.
+LOW@@build-path@@c:[\\/]+(users|desktop|repos|source|projects|work)[^\x00"<>]{0,60}@@Absolute build path embedded in the file
+LOW@@username@@c:[\\/]+users[\\\\][a-z]+[\\\\]@@User name embedded in a path
+LOW@@pdb@@\.pdb@@PDB/debug path reference
+LOW@@repo@@git@[a-z]|\.git[\\/]|github\.com@@Source-control URL or repository reference
+LOW@@ide@@microsoft visual|jetbrains|vscode@@IDE or compiler fingerprint string

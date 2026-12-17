@@ -1,0 +1,5 @@
+# Sample identifiers and fingerprints.
+MED@@mutex@@(Global|Local)\\+@@Named mutex pattern
+MED@@pipe@@pipe[\\\\]@@Named pipe string
+INFO@@crt@@gcc: |go1\.[0-9]|rustc|clang version|microsoft \(r\) @@Toolchain fingerprint
+INFO@@guid@@\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}@@GUID (may pin a build or type library)
